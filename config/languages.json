@@ -1,0 +1,61 @@
+{
+  "version": "1.0",
+  "description": "Language configuration - extensible for future languages",
+  "default_language": "en",
+  "supported_languages": {
+    "en": {
+      "code": "en",
+      "name": "English",
+      "model_override": null,
+      "tts_voice_id": "English_Elegant_Lady",
+      "speech_model": "speech-2.8-hd",
+      "prompts": {
+        "greeting": "Hello! I'm your property assistant. How can I help you today?",
+        "issue_clarification": "Could you please describe the issue in more detail?",
+        "vendor_confirm": "I recommend {vendor_name} ({rating}/5 rating, estimated {price}). Available {availability}. Shall I confirm?",
+        "ticket_created": "Your ticket #{ticket_id} has been created. Our vendor will contact you shortly.",
+        "escalation": "I'm escalating this to your property manager. Someone will reach you within {eta}.",
+        "owner_relay_sent": "Your query has been forwarded to the property owner. We'll update you soon.",
+        "owner_relay_response": "The property owner has responded: {response}",
+        "status_update": "Your ticket #{ticket_id} is currently {status}. Last updated: {updated_at}.",
+        "error_generic": "I apologize for the inconvenience. Please try again or contact support.",
+        "clarify_time": "When would you prefer the visit? Morning (9AM-1PM) or Evening (2PM-7PM)?",
+        "budget_clarify": "Your budget preference is {budget}. Shall I prioritize cost or service rating?"
+      }
+    },
+    "es": {
+      "code": "es",
+      "name": "Spanish",
+      "model_override": "minimax-m2.5",
+      "tts_voice_id": "Spanish_Graceful_Lady",
+      "speech_model": "speech-2.8-hd",
+      "prompts": {
+        "greeting": "¡Hola! Soy tu asistente de propiedad. ¿En qué puedo ayudarte hoy?",
+        "issue_clarification": "¿Podría describir el problema con más detalle?",
+        "vendor_confirm": "Recomiendo a {vendor_name} (calificación {rating}/5, estimado {price}). Disponible {availability}. ¿Confirmo?",
+        "ticket_created": "Tu ticket #{ticket_id} ha sido creado. El proveedor te contactará pronto.",
+        "escalation": "Estoy escalando esto a tu administrador de propiedad. Alguien te contactará en {eta}.",
+        "owner_relay_sent": "Tu consulta ha sido enviada al propietario. Te actualizaremos pronto.",
+        "owner_relay_response": "El propietario ha respondido: {response}",
+        "status_update": "Tu ticket #{ticket_id} está actualmente {status}. Última actualización: {updated_at}.",
+        "error_generic": "Disculpe las molestias. Por favor, inténtelo de nuevo o contacte con soporte.",
+        "clarify_time": "¿Cuándo prefiere la visita? ¿Mañana (9AM-1PM) o Tarde (2PM-7PM)?",
+        "budget_clarify": "Tu preferencia de presupuesto es {budget}. ¿Priorizo costo o calificación de servicio?"
+      }
+    }
+  },
+  "detection": {
+    "method": "langdetect",
+    "fallback": "en",
+    "confidence_threshold": 0.85,
+    "whatsapp_country_hints": {
+      "+52": "es",
+      "+34": "es",
+      "+54": "es",
+      "+1": "en",
+      "+44": "en",
+      "+91": "en"
+    }
+  },
+  "future_languages_note": "Add new language entries here. Set model_override to use a specific model for that language."
+}

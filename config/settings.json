@@ -1,0 +1,117 @@
+{
+  "version": "1.0",
+  "app": {
+    "name": "Memory Engine",
+    "env": "production",
+    "debug": false,
+    "log_level": "INFO",
+    "secret_key_env": "DJANGO_SECRET_KEY"
+  },
+  "services": {
+    "gateway": {
+      "host": "0.0.0.0",
+      "port": 8000,
+      "workers": 4,
+      "timeout": 30
+    },
+    "whatsapp_service": {
+      "host": "0.0.0.0",
+      "port": 8001,
+      "workers": 8,
+      "timeout": 30
+    },
+    "email_service": {
+      "host": "0.0.0.0",
+      "port": 8002,
+      "workers": 4,
+      "timeout": 60
+    },
+    "ai_agent": {
+      "host": "0.0.0.0",
+      "port": 8003,
+      "workers": 8,
+      "timeout": 120
+    },
+    "crm_django": {
+      "host": "0.0.0.0",
+      "port": 8080,
+      "workers": 4
+    }
+  },
+  "database": {
+    "default": {
+      "engine": "postgresql",
+      "host_env": "DB_HOST",
+      "port": 5432,
+      "name_env": "DB_NAME",
+      "user_env": "DB_USER",
+      "password_env": "DB_PASSWORD",
+      "pool_size": 20,
+      "max_overflow": 40,
+      "pool_timeout": 30,
+      "pool_recycle": 3600
+    }
+  },
+  "redis": {
+    "url_env": "REDIS_URL",
+    "session_db": 0,
+    "cache_db": 1,
+    "celery_db": 2,
+    "rate_limit_db": 3,
+    "ttl": {
+      "session_minutes": 1440,
+      "cache_minutes": 60,
+      "rate_limit_seconds": 3600
+    }
+  },
+  "celery": {
+    "broker_url_env": "REDIS_URL",
+    "result_backend_env": "REDIS_URL",
+    "task_serializer": "json",
+    "result_serializer": "json",
+    "accept_content": ["json"],
+    "timezone": "Asia/Kolkata",
+    "queues": {
+      "high_priority": "high",
+      "whatsapp": "whatsapp",
+      "email": "email",
+      "ai": "ai",
+      "default": "default"
+    },
+    "beat_schedule": {
+      "email_poll": {
+        "task": "email_service.tasks.poll_emails",
+        "schedule_seconds": 30
+      },
+      "session_cleanup": {
+        "task": "shared.tasks.cleanup_expired_sessions",
+        "schedule_seconds": 3600
+      },
+      "health_check": {
+        "task": "shared.tasks.health_check_all",
+        "schedule_seconds": 60
+      }
+    }
+  },
+  "security": {
+    "allowed_hosts_env": "ALLOWED_HOSTS",
+    "cors_origins_env": "CORS_ALLOWED_ORIGINS",
+    "jwt_expiry_minutes": 60,
+    "refresh_token_expiry_days": 7,
+    "api_key_header": "X-API-Key",
+    "rate_limit_per_minute": 60
+  },
+  "monitoring": {
+    "sentry_dsn_env": "SENTRY_DSN",
+    "health_check_path": "/health",
+    "metrics_path": "/metrics",
+    "prometheus_enabled": true
+  },
+  "storage": {
+    "provider": "s3",
+    "bucket_env": "S3_BUCKET",
+    "region_env": "AWS_REGION",
+    "access_key_env": "AWS_ACCESS_KEY_ID",
+    "secret_key_env": "AWS_SECRET_ACCESS_KEY"
+  }
+}

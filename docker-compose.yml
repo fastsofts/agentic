@@ -1,0 +1,289 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Memory Engine — Full Stack Docker Compose
+# Apartment-scale deployment: handles 100s of flats per block × multiple blocks
+# ─────────────────────────────────────────────────────────────────────────────
+
+x-common-env: &common-env
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: ${DB_NAME:-memory_engine}
+  DB_USER: ${DB_USER:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-postgres}
+  REDIS_URL: redis://redis:6379
+  MINIMAX_API_KEY: ${MINIMAX_API_KEY}
+  MINIMAX_GROUP_ID: ${MINIMAX_GROUP_ID}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN}
+  WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET}
+  EMAIL_IMAP_SERVER: ${EMAIL_IMAP_SERVER:-imap.gmail.com}
+  EMAIL_SMTP_SERVER: ${EMAIL_SMTP_SERVER:-smtp.gmail.com}
+  EMAIL_USERNAME: ${EMAIL_USERNAME}
+  EMAIL_PASSWORD: ${EMAIL_PASSWORD}
+  EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS}
+  EMAIL_REPLY_TO: ${EMAIL_REPLY_TO}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-this-in-production}
+  CONFIG_DIR: /app/config
+  PYTHONPATH: /app
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  networks:
+    - memory-net
+  volumes:
+    - ./config:/app/config:ro
+    - ./shared:/app/shared:ro
+
+services:
+  # ─────────────── Infrastructure ───────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-memory_engine}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"
+    networks:
+      - memory-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - memory-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # ─────────────── Microservices ───────────────
+  whatsapp_service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.fastapi
+      args:
+        SERVICE: whatsapp_service
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/whatsapp_service:/app/service:ro
+    ports:
+      - "8001:8001"
+    command: uvicorn service.main:app --host 0.0.0.0 --port 8001 --workers 4 --log-level info
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+
+  email_service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.fastapi
+      args:
+        SERVICE: email_service
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/email_service:/app/service:ro
+    ports:
+      - "8002:8002"
+    command: uvicorn service.main:app --host 0.0.0.0 --port 8002 --workers 1 --log-level info
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256M
+
+  ai_agent:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.fastapi
+      args:
+        SERVICE: ai_agent
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/ai_agent:/app/service:ro
+    ports:
+      - "8003:8003"
+    command: uvicorn service.main:app --host 0.0.0.0 --port 8003 --workers 8 --log-level info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8003/health"]
+      interval: 30s
+      timeout: 30s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 2G
+
+  crm_django:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.django
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/crm:/app:rw
+    ports:
+      - "8080:8080"
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             gunicorn crm_project.wsgi:application --bind 0.0.0.0:8080 --workers 4"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/health/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─────────────── Celery Workers ───────────────
+  celery_whatsapp:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/worker:/app/worker:ro
+    command: celery -A worker.tasks.celery_app worker --loglevel=info --concurrency=16 -Q whatsapp -n whatsapp@%h
+    depends_on:
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 512M
+
+  celery_email:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/worker:/app/worker:ro
+    command: celery -A worker.tasks.celery_app worker --loglevel=info --concurrency=8 -Q email -n email@%h
+
+  celery_ai:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/worker:/app/worker:ro
+    command: celery -A worker.tasks.celery_app worker --loglevel=info --concurrency=8 -Q ai -n ai@%h
+
+  celery_beat:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    environment:
+      <<: *common-env
+    volumes:
+      - ./config:/app/config:ro
+      - ./shared:/app/shared:ro
+      - ./services/worker:/app/worker:ro
+    command: celery -A worker.tasks.celery_app beat --loglevel=info --scheduler celery.beat:PersistentScheduler
+
+  # ─────────────── Gateway (Nginx) ───────────────
+  nginx:
+    image: nginx:alpine
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - whatsapp_service
+      - email_service
+      - ai_agent
+      - crm_django
+    networks:
+      - memory-net
+
+  # ─────────────── Monitoring ───────────────
+  flower:
+    image: mher/flower:2.0
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/2
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    networks:
+      - memory-net
+
+networks:
+  memory-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

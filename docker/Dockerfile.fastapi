@@ -1,0 +1,30 @@
+FROM python:3.11-slim
+
+ARG SERVICE
+ENV SERVICE=${SERVICE}
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app
+
+WORKDIR /app
+
+# System deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl build-essential libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Python deps
+COPY requirements.txt /app/
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy shared and config
+COPY shared/ /app/shared/
+COPY config/ /app/config/
+
+# Copy service code (mounted at runtime as /app/service/)
+# The service directory is bind-mounted in docker-compose
+
+EXPOSE 8001 8002 8003
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s \
+  CMD curl -f http://localhost:800${SERVICE##*_}/health || exit 1

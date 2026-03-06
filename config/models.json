@@ -1,0 +1,97 @@
+{
+  "version": "1.0",
+  "description": "MiniMax AI Model Configuration for Memory Engine",
+  "default_model": "minimax-m2.5",
+  "routing": {
+    "complex_reasoning": "minimax-m2.5",
+    "high_speed_tasks": "minimax-m2.5-highspeed",
+    "roleplay_conversation": "minimax-m2.1",
+    "bulk_simple": "minimax-m2.1-highspeed"
+  },
+  "models": {
+    "minimax-m2.5": {
+      "id": "MiniMax-M2.5",
+      "description": "Optimized for code generation and complex reasoning",
+      "max_tokens": 8192,
+      "context_window": 200000,
+      "temperature": 0.3,
+      "top_p": 0.9,
+      "use_cases": ["vendor_selection", "complex_queries", "multi_step_reasoning"],
+      "cost_tier": "premium",
+      "timeout_seconds": 60
+    },
+    "minimax-m2.5-highspeed": {
+      "id": "MiniMax-M2.5-highspeed",
+      "description": "Same as M2.5 with significantly faster inference",
+      "max_tokens": 8192,
+      "context_window": 200000,
+      "temperature": 0.3,
+      "top_p": 0.9,
+      "use_cases": ["real_time_chat", "quick_classification", "status_queries"],
+      "cost_tier": "standard",
+      "timeout_seconds": 15
+    },
+    "minimax-m2.1": {
+      "id": "MiniMax-M2.1",
+      "description": "230B parameters, 10B activated per inference",
+      "max_tokens": 4096,
+      "context_window": 100000,
+      "temperature": 0.5,
+      "top_p": 0.9,
+      "use_cases": ["conversational_agent", "faq", "owner_relay"],
+      "cost_tier": "standard",
+      "timeout_seconds": 30
+    },
+    "minimax-m2.1-highspeed": {
+      "id": "MiniMax-M2.1-highspeed",
+      "description": "Same as M2.1 with significantly faster inference",
+      "max_tokens": 4096,
+      "context_window": 100000,
+      "temperature": 0.5,
+      "top_p": 0.9,
+      "use_cases": ["simple_replies", "confirmations", "notifications"],
+      "cost_tier": "budget",
+      "timeout_seconds": 10
+    },
+    "minimax-m2": {
+      "id": "MiniMax-M2",
+      "description": "200K context, 128K max output including CoT",
+      "max_tokens": 128000,
+      "context_window": 200000,
+      "temperature": 0.4,
+      "top_p": 0.95,
+      "use_cases": ["long_form_analysis", "document_processing", "full_history"],
+      "cost_tier": "premium",
+      "timeout_seconds": 120
+    },
+    "minimax-m2-her": {
+      "id": "M2-her",
+      "description": "Role-playing and multi-turn dialogues",
+      "max_tokens": 4096,
+      "context_window": 50000,
+      "temperature": 0.7,
+      "top_p": 0.95,
+      "use_cases": ["empathetic_support", "roleplay", "multi_turn"],
+      "cost_tier": "budget",
+      "timeout_seconds": 20
+    }
+  },
+  "routing_thresholds": {
+    "message_length_complex": 150,
+    "conversation_turns_complex": 3,
+    "issue_types_complex": ["vendor_selection", "complaint", "escalation", "owner_relay"],
+    "issue_types_simple": ["status_check", "faq", "greeting", "confirmation"]
+  },
+  "api": {
+    "base_url": "https://api.minimaxi.chat/v1",
+    "endpoints": {
+      "chat": "/text/chatcompletion_v2",
+      "text_to_speech": "/text_to_speech",
+      "speech_to_text": "/speech/transcriptions"
+    },
+    "retry_attempts": 3,
+    "retry_delay_seconds": 2,
+    "circuit_breaker_threshold": 5,
+    "circuit_breaker_timeout_seconds": 60
+  }
+}
